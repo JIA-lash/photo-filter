@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="사진필터">
+<meta name="theme-color" content="#1a1716">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>사진 필터</title>
+<style>
+  :root{
+    --bg:#1a1716; --panel:#24201e; --line:#3a3431; --text:#f3ede6; --sub:#a89f97;
+    --accent:#cdb69e; --accent-ink:#1a1716;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; overscroll-behavior:none}
+  body{position:fixed; inset:0; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top)}
+  header{display:flex; align-items:center; justify-content:space-between; padding:8px 14px; gap:10px}
+  header h1{font-size:17px; margin:0; font-weight:700}
+  header .count{color:var(--sub); font-size:13px; font-weight:400; margin-left:6px}
+  .btn{appearance:none; border:1px solid var(--line); background:var(--panel); color:var(--text);
+    border-radius:10px; padding:9px 14px; font-size:15px; font-family:inherit; cursor:pointer; text-align:center; text-decoration:none}
+  .btn.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700}
+  .btn:disabled{opacity:.4}
+  #stage{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:6px 10px; position:relative; overflow:hidden}
+  #view{max-width:100%; max-height:100%; display:none; box-shadow:0 0 0 1px var(--line); touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
+  #empty{display:flex; flex-direction:column; align-items:center; gap:12px; color:var(--sub); font-size:14px; text-align:center; line-height:1.6}
+  #empty .btn{font-size:17px; padding:14px 26px}
+  #origTag{position:absolute; top:14px; left:50%; transform:translateX(-50%); background:#000b; color:#fff;
+    font-size:13px; padding:5px 11px; border-radius:999px; display:none; pointer-events:none}
+  #origTag.on{display:block}
+  #panel{background:var(--panel); border-top:1px solid var(--line); padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+  .row{display:flex; align-items:flex-start; gap:8px; margin-bottom:12px}
+  .k{width:40px; color:var(--sub); font-size:13px; flex:none; padding-top:10px}
+  .chips{display:flex; gap:7px; flex-wrap:wrap; padding:2px 0}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{border:1px solid var(--line); background:var(--bg); color:var(--text); border-radius:999px;
+    padding:7px 13px; font-size:14px; font-family:inherit; white-space:nowrap; flex:none}
+  .chip.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700}
+  #thumbs{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding:2px 2px 4px; margin-bottom:12px}
+  #thumbs::-webkit-scrollbar{display:none}
+  #thumbs:empty{display:none}
+  .th{position:relative; flex:none; width:54px; height:54px; border-radius:8px; overflow:hidden; border:2px solid transparent; padding:0; background:#000}
+  .th.on{border-color:var(--accent)}
+  .th img{width:100%; height:100%; object-fit:cover; display:block}
+  .th .x{position:absolute; top:1px; right:1px; width:18px; height:18px; border-radius:50%; background:#000c; color:#fff;
+    font-size:12px; line-height:18px; text-align:center}
+  .th.add{display:flex; align-items:center; justify-content:center; color:var(--sub); font-size:24px; border:1px dashed var(--line); background:var(--bg)}
+  .actions{display:flex; gap:8px}
+  .actions .btn{flex:1}
+  #holdBtn{flex:none; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
+  input[type=file]{display:none}
+  #modal{position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; padding:20px; z-index:10}
+  #modal.on{display:flex}
+  #modal p{color:var(--text); font-size:15px; text-align:center; line-height:1.6; margin:0}
+  #modal .hint{color:var(--sub); font-size:13px}
+  #preview{display:flex; gap:8px; overflow-x:auto; max-width:100%; padding:4px; scrollbar-width:none}
+  #preview::-webkit-scrollbar{display:none}
+  #preview img{height:34vh; max-width:80vw; object-fit:contain; border-radius:6px; -webkit-touch-callout:default}
+  #modal .actions{width:100%; max-width:380px; flex-direction:column}
+  #busy{position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center;
+    color:#fff; font-size:16px; z-index:11}
+  #busy.on{display:flex}
+  #toast{position:fixed; left:50%; bottom:40vh; transform:translateX(-50%); background:#000c; color:#fff;
+    padding:9px 14px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>사진 필터<span class="count" id="count"></span></h1>
+  <button class="btn primary" id="saveBtn" disabled>저장</button>
+</header>
+
+<div id="stage">
+  <div id="empty">
+    <label class="btn primary" for="fileIn">사진 고르기</label>
+    <span>여러 장을 한 번에 골라도 돼요.<br>사진은 이 폰 안에서만 바뀌고, 어디에도 올라가지 않아요.</span>
+  </div>
+  <canvas id="view"></canvas>
+  <div id="origTag">원본</div>
+</div>
+
+<div id="panel">
+  <div id="thumbs"></div>
+  <div class="row"><span class="k">필터</span><div class="chips" id="filterChips"></div></div>
+  <div class="row"><span class="k">세기</span>
+    <div class="chips" id="strengthChips">
+      <button class="chip" data-v="light">연하게</button>
+      <button class="chip" data-v="base">기본</button>
+      <button class="chip" data-v="strong">진하게</button>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="holdBtn" disabled>누르고 있으면 원본</button>
+    <button class="btn" id="saveOneBtn" disabled>이 사진만 저장</button>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept="image/*" multiple>
+
+<div id="modal">
+  <div id="preview"></div>
+  <p id="modalMsg"></p>
+  <div class="actions">
+    <button class="btn primary" id="shareBtn">사진 앱에 저장하기</button>
+    <a class="btn" id="dlBtn">파일로 받기</a>
+    <button class="btn" id="modalClose">닫기</button>
+  </div>
+  <p class="hint" id="modalHint">'사진 앱에 저장하기' → 아래 목록에서 '이미지 저장'을 누르세요.<br>원본 사진은 그대로 남아요.</p>
+</div>
+<div id="busy"><span id="busyMsg">준비 중…</span></div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+/* ---------- 필터 (릴스 커버 앱과 같은 값 = 지아의 '색감 필터' 폴더) ---------- */
+const FILTERS = {
+  none:   { label: '없음' },
+  peneda: { label: '필터 2',     type: 'solid', rgb: [102,99,86],   a: { light: 36, base: 51, strong: 66 } },
+  shade:  { label: '쉐이드그린', type: 'solid', rgb: [205,182,158], a: { light: 31, base: 43, strong: 59 } },
+  nordic: { label: '북유럽',     type: 'multiply', rgb: { light: [252,248,236], base: [250,242,222], strong: [247,235,208] } },
+  paper:  { label: '종이구김',   type: 'texture', a: { light: 0.47, base: 0.71, strong: 1 } },
+};
+const PAPER = new Image();
+PAPER.onload = () => drawView();
+PAPER.src = 'filters/paper.webp';
+
+const MAX_SAVE_PX = 16000000; // 아이폰 캔버스 한도(약 1,670만 화소) 안쪽
+const PREVIEW_LONG = 1500;     // 화면 미리보기는 가볍게
+
+let S = { filter: 'peneda', strength: 'base' };
+try { Object.assign(S, JSON.parse(localStorage.getItem('photofilter.choice') || '{}')); } catch (e) {}
+if (!FILTERS[S.filter]) S.filter = 'peneda';
+if (!['light', 'base', 'strong'].includes(S.strength)) S.strength = 'base';
+const remember = () => { try { localStorage.setItem('photofilter.choice', JSON.stringify(S)); } catch (e) {} };
+
+let photos = [];   // { name, url, img }
+let cur = -1;
+let base = null;   // 지금 사진의 미리보기용 축소본 (필터 전)
+let showOrig = false;
+
+/* ---------- 필터 입히기 ---------- */
+function applyFilter(ctx, w, h) {
+  const f = FILTERS[S.filter];
+  if (!f || !f.type) return;
+  ctx.save();
+  if (f.type === 'solid') {
+    const [r, g, b] = f.rgb;
+    ctx.fillStyle = `rgba(${r},${g},${b},${f.a[S.strength] / 255})`;
+    ctx.fillRect(0, 0, w, h);
+  } else if (f.type === 'multiply') {
+    const [r, g, b] = f.rgb[S.strength];
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(0, 0, w, h);
+  } else if (f.type === 'texture' && PAPER.complete && PAPER.naturalWidth) {
+    ctx.globalAlpha = f.a[S.strength];
+    const pw = PAPER.naturalWidth, ph = PAPER.naturalHeight;
+    const land = w > h; // 가로 사진이면 구김 무늬를 돌려서 씌운다
+    const tw = land ? h : w, tH = land ? w : h; // 돌린 좌표계에서 채울 크기
+    const s = Math.max(tw / pw, tH / ph), dw = pw * s, dh = ph * s;
+    ctx.translate(w / 2, h / 2);
+    if (land) ctx.rotate(Math.PI / 2);
+    ctx.drawImage(PAPER, -dw / 2, -dh / 2, dw, dh);
+  }
+  ctx.restore();
+}
+
+function renderTo(canvas, img, maxPx) {
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const s = Math.min(1, Math.sqrt(maxPx / (iw * ih)));
+  const w = Math.round(iw * s), h = Math.round(ih * s);
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  applyFilter(ctx, w, h);
+  return canvas;
+}
+
+/* ---------- 화면 ---------- */
+const view = $('view'), vctx = view.getContext('2d');
+function makeBase() {
+  base = null;
+  if (cur < 0) return;
+  const img = photos[cur].img, iw = img.naturalWidth, ih = img.naturalHeight;
+  const s = Math.min(1, PREVIEW_LONG / Math.max(iw, ih));
+  base = document.createElement('canvas');
+  base.width = Math.round(iw * s); base.height = Math.round(ih * s);
+  base.getContext('2d').drawImage(img, 0, 0, base.width, base.height);
+}
+function drawView() {
+  const has = cur >= 0 && base;
+  view.style.display = has ? 'block' : 'none';
+  $('empty').style.display = photos.length ? 'none' : 'flex';
+  if (!has) return;
+  if (view.width !== base.width || view.height !== base.height) { view.width = base.width; view.height = base.height; }
+  vctx.clearRect(0, 0, view.width, view.height);
+  vctx.drawImage(base, 0, 0);
+  if (!showOrig) applyFilter(vctx, view.width, view.height);
+}
+
+function syncUI() {
+  const n = photos.length;
+  $('count').textContent = n ? `${cur + 1} / ${n}` : '';
+  $('saveBtn').disabled = !n;
+  $('saveBtn').textContent = n > 1 ? `전부 저장 (${n})` : '저장';
+  $('saveOneBtn').disabled = !n;
+  $('saveOneBtn').style.display = n > 1 ? '' : 'none';
+  $('holdBtn').disabled = !n;
+  $('thumbs').innerHTML = n ? photos.map((p, i) =>
+    `<button class="th${i === cur ? ' on' : ''}" data-i="${i}"><img src="${p.url}" alt=""><span class="x" data-del="${i}">✕</span></button>`
+  ).join('') + `<label class="th add" for="fileIn">＋</label>` : '';
+  paint($('filterChips'), S.filter); paint($('strengthChips'), S.strength);
+}
+function paint(box, v) { box.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+
+$('filterChips').innerHTML = Object.entries(FILTERS).map(([k, f]) => `<button class="chip" data-v="${k}">${f.label}</button>`).join('');
+$('filterChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; S.filter = b.dataset.v; remember(); syncUI(); drawView(); };
+$('strengthChips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; S.strength = b.dataset.v; remember(); syncUI(); drawView(); };
+
+$('thumbs').onclick = (e) => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const i = +del.dataset.del;
+    URL.revokeObjectURL(photos[i].url);
+    photos.splice(i, 1);
+    if (cur >= photos.length) cur = photos.length - 1;
+    makeBase(); syncUI(); drawView(); return;
+  }
+  const th = e.target.closest('.th[data-i]');
+  if (th) { cur = +th.dataset.i; makeBase(); syncUI(); drawView(); }
+};
+
+/* ---------- 사진 불러오기 ---------- */
+$('fileIn').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  busy(`사진 불러오는 중… 0/${files.length}`);
+  const before = photos.length;
+  let fail = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], url = URL.createObjectURL(f);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      photos.push({ name: (f.name || 'photo').replace(/\.[^.]+$/, ''), url, img });
+    } catch (err) { URL.revokeObjectURL(url); fail++; }
+    busy(`사진 불러오는 중… ${i + 1}/${files.length}`);
+  }
+  busy(false);
+  if (fail) toast(`${fail}장은 열지 못했어요`);
+  if (photos.length > before) cur = before; // 새로 고른 첫 장을 보여 준다
+  makeBase(); syncUI(); drawView();
+};
+
+/* ---------- 누르고 있으면 원본 ---------- */
+function hold(on) { if (cur < 0) return; showOrig = on; $('origTag').classList.toggle('on', on); drawView(); }
+for (const el of [$('holdBtn'), view]) {
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); hold(true); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, () => hold(false)));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+/* ---------- 저장 ---------- */
+let ready = [];
+function toBlob(canvas) { return new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/jpeg', 0.93)); }
+async function prepare(list) {
+  ready.forEach(r => URL.revokeObjectURL(r.url)); ready = [];
+  const tag = FILTERS[S.filter].type ? `_${FILTERS[S.filter].label.replace(/\s/g, '')}` : '';
+  const cv = document.createElement('canvas');
+  try {
+    for (let i = 0; i < list.length; i++) {
+      busy(`필터 입히는 중… ${i + 1}/${list.length}`);
+      await new Promise(r => setTimeout(r, 30)); // 화면에 진행 상황이 보이게
+      renderTo(cv, list[i].img, MAX_SAVE_PX);
+      const blob = await toBlob(cv);
+      const name = `${list[i].name}${tag}.jpg`;
+      ready.push({ file: new File([blob], name, { type: 'image/jpeg' }), url: URL.createObjectURL(blob), name });
+    }
+  } catch (e) {
+    busy(false); toast('저장 준비에 실패했어요. 앱을 주소(https)로 열었는지 확인해 주세요'); return;
+  } finally { cv.width = cv.height = 0; }
+  busy(false);
+  $('preview').innerHTML = ready.map(r => `<img src="${r.url}" alt="">`).join('');
+  $('modalMsg').textContent = ready.length > 1 ? `${ready.length}장 준비됐어요` : '준비됐어요';
+  const canShare = navigator.canShare && navigator.canShare({ files: ready.map(r => r.file) });
+  $('shareBtn').style.display = canShare ? '' : 'none';
+  $('dlBtn').style.display = canShare ? 'none' : '';
+  $('modalHint').innerHTML = canShare
+    ? "'사진 앱에 저장하기' → 아래 목록에서 '이미지 저장'을 누르세요.<br>원본 사진은 그대로 남아요."
+    : '사진을 길게 눌러 저장하거나, 파일로 받으세요.<br>원본 사진은 그대로 남아요.';
+  $('modal').classList.add('on');
+}
+$('saveBtn').onclick = () => photos.length && prepare(photos);
+$('saveOneBtn').onclick = () => cur >= 0 && prepare([photos[cur]]);
+$('shareBtn').onclick = () => {
+  navigator.share({ files: ready.map(r => r.file) })
+    .then(() => { $('modal').classList.remove('on'); toast('저장했어요'); })
+    .catch(err => { if (err.name !== 'AbortError') toast('공유 창을 열지 못했어요. 사진을 길게 눌러 저장해 주세요'); });
+};
+$('dlBtn').onclick = () => {
+  ready.forEach((r, i) => setTimeout(() => {
+    const a = document.createElement('a'); a.href = r.url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+  }, i * 300));
+};
+$('modalClose').onclick = () => $('modal').classList.remove('on');
+
+function busy(msg) { $('busy').classList.toggle('on', !!msg); if (msg) $('busyMsg').textContent = msg; }
+let toastTimer = 0;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2400); }
+
+/* ---------- 시작 ---------- */
+syncUI(); drawView();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
